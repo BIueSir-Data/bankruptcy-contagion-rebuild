@@ -63,8 +63,15 @@ def _pair_worker(task):
 
     # 校验同一初始激活集 B(0)
     assert res_off["N_initial"] == res_on["N_initial"], "Initial bankruptcy set B(0) mismatch!"
-    loss_off = res_off["Loss_Ratio"]
-    loss_on = res_on["Loss_Ratio"]
+    direct_loss = res_on["Direct_Loss_Ratio"]
+    noninit_loss = res_on["NonInitial_Loss_Ratio"]
+    # 第一节第 1 条更正：传播关总损失 = Direct_Loss_Ratio；传播开总损失 = min(1, Direct + NonInitial)；
+    # 传播新增损失 = 传播开总损失 - 传播关总损失
+    loss_off = direct_loss
+    loss_on = (
+        min(1.0, direct_loss + noninit_loss)
+        if (pd.notna(direct_loss) and pd.notna(noninit_loss)) else np.nan
+    )
     prop_added_loss = (loss_on - loss_off) if (pd.notna(loss_on) and pd.notna(loss_off)) else np.nan
 
     return {

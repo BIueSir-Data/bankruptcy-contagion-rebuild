@@ -60,9 +60,15 @@
 ---
 
 ## 6. 输入数据（Input Data）
-- 干净单季财务面板：`data/clean/<行业>I/<quarter>_<行业>I.csv`（由 `src/build_clean_quarterly.py` 从未差分原始 Excel 生成，已通过上市公司 2025 一季报/半年报官方公告精确到分核验）。
-- 行业关联矩阵：`data/clean/<行业>I/<quarter>_<行业>I_stock_matrix.csv`（全部 577 张矩阵与财务表企业代码 0 失配）。
-- 全部超参数与版本开关均外置于 `configs/*.yaml`，代码中无硬编码参数。
+- **干净单季财务面板**：`data/clean/<行业>I/<quarter>_<行业>I.csv`（由 `src/build_clean_quarterly.py` 从未差分原始 Excel 生成，单位：人民币元；已通过上市公司 2025 一季报/半年报官方公告精确到分核验）。
+- **行业资金关联矩阵（`stock_matrix.csv`）的生成方式与单位**：
+  - **路径**：`data/clean/<行业>I/<quarter>_<行业>I_stock_matrix.csv`（全部 577 张矩阵与财务表企业代码 0 失配）。
+  - **生成算法（最大熵 RAS 双比例迭代法）**：沿用课题组 2024 年原始实现（见 `矩阵生成.py`），对每个行业-季度截面独立构建：
+    1. 取当期报告期末时点值 **`total_assets`（总资产，元）** 与 **`total_liab`（总负债，元）**（取绝对值确保非负）；
+    2. 构造初值矩阵 $M^{(0)}_{ab} = \frac{A_a}{\sum_i A_i} \cdot \frac{L_b}{\sum_j L_j}$，主对角线置零（$M^{(0)}_{aa} = 0$）；
+    3. 执行 RAS 迭代（`max_iter = 50, tol = 1e-6`）：每轮先行缩放使行和逼近 `total_assets`，再列缩放使列和逼近 `total_liab`；
+    4. **边界与量纲性质**：矩阵元素 $V_{ab}$ 单位为**人民币元**（资产负债表存量口径，非单季购销流量）。由于行业内 $\sum_i A_i > \sum_j L_j$（行、列目标总和不相等），且 RAS 每轮以**列缩放**结束，故迭代终止时每家企业的入边总和严格等于其期末总负债（$\sum_a V_{ab} = L_b$），出边总和按资产占比分配全行业总负债（$\sum_b V_{ab} \approx A_a \cdot \frac{\sum L}{\sum A}$）。
+- **参数外置**：全部超参数与版本开关均外置于 `configs/*.yaml`，代码中无硬编码参数。
 
 ---
 

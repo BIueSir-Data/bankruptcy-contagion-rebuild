@@ -140,13 +140,16 @@ def main() -> None:
             BR0_mean=("BR0", "mean"),
             BRT_mean=("BRT", "mean"),
             dBR_mean=("dBR", "mean"),
-            Loss_Ratio_mean=("Loss_Ratio", "mean"),
+            Direct_Loss_Ratio_mean=("Direct_Loss_Ratio", "mean"),
+            Total_Loss_Ratio_mean=("Loss_Ratio", "mean"),
+            Prop_Added_Loss_Ratio_mean=("Loss_Ratio", lambda s: np.nan),
             Max_Prop_Gen_mean=("Max_Prop_Gen", "mean"),
             Max_Prop_Gen_max=("Max_Prop_Gen_max", "max"),
             WCC_mean=("WCC", "mean"),
             Leverage_mean=("Leverage", "mean"),
             Tau_Clipped_total=("N_tau_clipped", "sum"),
         ).reset_index()
+        ind_sum["Prop_Added_Loss_Ratio_mean"] = ind_sum["Total_Loss_Ratio_mean"] - ind_sum["Direct_Loss_Ratio_mean"]
         ind_sum.to_csv(os.path.join(run_dir, "industry_summary.csv"), index=False, encoding="utf-8-sig", na_rep="NA")
 
         # 自动输出论文标准五图（MA4 与单季 19Q 两套）+ sri_index.csv
