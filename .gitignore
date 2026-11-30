@@ -25,3 +25,6 @@ Thumbs.db
 !版本归档/诊断A_冲击与缓冲尺度/DiagA_1_matrix_ratios_by_industry.csv
 !版本归档/诊断A_冲击与缓冲尺度/DiagA_2_shock_to_buffer_by_industry.csv
 !版本归档/诊断A_冲击与缓冲尺度/DiagA_3_top20_force_decomposition.csv
+!版本归档/V2.1d_高gamma敏感性分析/**/sens_*.csv
+!版本归档/V2.1d_高gamma敏感性分析/**/industry_summary_v21d_g045.csv
+!版本归档/V2.1d_高gamma敏感性分析/**/*.png
