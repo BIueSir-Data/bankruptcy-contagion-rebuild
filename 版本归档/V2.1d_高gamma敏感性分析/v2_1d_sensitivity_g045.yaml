@@ -1,0 +1,91 @@
+# ==============================================================================
+# V2.1d 高 γ (0.45) 敏感性分析配置（同时分别输出 29 实体主样本 & 31 含金融全行业）
+# ------------------------------------------------------------------------------
+# 基准模型：V2.1d（净资产缓冲、毛利率 V2、稀疏骨干网、全下游按权下传、同步更新、双重早停）
+# 加速优化：同 (行业, 季度, γ) 仅构建一次稀疏网络与介数中心性，后续参数网格复用缓存，
+#           全量 31 行业 × 19 季 × 27 组设定在 8 进程下仅需约 2–3 分钟。
+# ==============================================================================
+version_tag: "V2.1d_Sens_g045"
+experiment_name: "V2_1d_sensitivity_g045"
+raw_data_root: "data/clean"
+output_root: "."
+
+quarters:
+  - "2021q1"
+  - "2021q2"
+  - "2021q3"
+  - "2021q4"
+  - "2022q1"
+  - "2022q2"
+  - "2022q3"
+  - "2022q4"
+  - "2023q1"
+  - "2023q2"
+  - "2023q3"
+  - "2023q4"
+  - "2024q1"
+  - "2024q2"
+  - "2024q3"
+  - "2024q4"
+  - "2025q1"
+  - "2025q2"
+  - "2025q3"
+
+excluded_industries:
+  - "银行"
+  - "非银金融"
+
+strip_last_row_mode: "auto_by_name"
+
+# 基准 V2.1d 参数（敏感性扫描固定未变动项为此基准）
+base_params:
+  gamma_q: 0.45
+  p0: 0.5
+  phi: 0.5
+  tmax: 1000
+  disparity_alpha: 0.05
+  sim_network: "sparse"
+  transpose_edges: false
+  buffer_mode: "equity"
+  delta_shock: 0.0
+  vis_mode: "betweenness"
+  vis_formula: "paper"
+  alpha_p: 0.5
+  gamma_v: 1.0
+  margin_mode: "v2_gross_nonneg"
+  k_mode: "paper_rev_over_cost"
+  require_cost_gt_zero: true
+  direct_delta_s: true
+  ego_mode: "all_neighbors"
+  secondary_impact_mode: "geometric_pb"
+  healthy_pass_mode: "v2_weighted_all"
+  update_mode: "synchronous"
+  stop_mode: "dual_criterion"
+  stop_tol: 1.0e-6
+  n_repeats: 1
+  seed_salt: 0
+
+# 4 组敏感性扫描网格（共 27 组参数设定）
+scans:
+  # 1. γ 相态曲线（从 0.15 到 0.55，含 0.25 与 0.45 锚点）
+  gamma_sweep:
+    gamma_list: [0.15, 0.25, 0.35, 0.45, 0.55]
+
+  # 2. 在 γ = 0.45 下的 (p0, φ) 二维参数网格（对应原第 5.2 节）
+  p_phi_grid_g045:
+    gamma_q: 0.45
+    p0_list: [0.2, 0.5, 0.8]
+    phi_list: [0.2, 0.5, 0.8]
+
+  # 3. 在 γ = 0.45 下的可视度参数 (α, γ_v) 二维网格（对应修订第 3 条）
+  vis_grid_g045:
+    gamma_q: 0.45
+    alpha_list: [0.2, 0.5, 0.8]
+    gamma_v_list: [0.5, 1.0, 2.0]
+
+  # 4. 在 γ = 0.45 下的外生缓冲扣减 δ 压力测试（对应修订第 11 条）
+  delta_sweep_g045:
+    gamma_q: 0.45
+    delta_list: [0.0, 0.25, 0.50, 0.75]
+
+workers: 8
