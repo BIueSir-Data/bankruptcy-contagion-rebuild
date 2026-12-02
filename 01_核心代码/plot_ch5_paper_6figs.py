@@ -111,6 +111,58 @@ def plot_2d_gamma_series(
     plt.close(fig)
 
 
+def plot_2d_gamma_br0_brt(df: pd.DataFrame, out_path: Path) -> None:
+    """绘制同一张 2D 图中的初始破产率 (BR_0) 与期末破产率 (BR_T)。"""
+    df = df.sort_values("gamma").reset_index(drop=True)
+    x_idx = np.arange(len(df))
+    y_br0 = df["br0_mean"].values.astype(float)
+    y_brt = df["brt_mean"].values.astype(float)
+    labels = [_format_gamma_label(g) for g in df["gamma"].values]
+
+    fig, ax = plt.subplots(figsize=(10.5, 6.0))
+    ax.plot(
+        x_idx, y_br0, "-o",
+        color="#2E86C1", linewidth=2.0, markersize=6.5,
+        markerfacecolor="#2E86C1", markeredgecolor="#2E86C1",
+        label=r"$BR_0$ (Initial)",
+    )
+    ax.plot(
+        x_idx, y_brt, "-s",
+        color="#C0392B", linewidth=2.0, markersize=6.0,
+        markerfacecolor="#C0392B", markeredgecolor="#C0392B",
+        label=r"$BR_T$ (Final)",
+    )
+    ax.set_xticks(x_idx)
+    ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=11, family="Times New Roman")
+    ax.set_xlabel("Initial Shock Percentile (gamma)", fontsize=13, fontweight="bold", family="Times New Roman")
+    ax.set_ylabel("Bankruptcy Rate", fontsize=13, fontweight="bold", family="Times New Roman")
+    ax.set_title("Initial vs. Final Bankruptcy Rate (BR0 & BRT)", fontsize=15, fontweight="bold", family="Times New Roman", pad=12)
+    ax.grid(True, linestyle="--", alpha=0.35)
+
+    y_min = float(min(np.nanmin(y_br0), np.nanmin(y_brt)))
+    y_max = float(max(np.nanmax(y_br0), np.nanmax(y_brt)))
+    span = y_max - y_min
+    ax.set_ylim(y_min - span * 0.08, y_max + span * 0.14)
+    y_off = span * 0.025
+
+    for xi, yi in zip(x_idx, y_brt):
+        if np.isfinite(yi):
+            ax.text(
+                xi, yi + y_off, f"{yi:.3f}",
+                ha="center", va="bottom", fontsize=9.0, family="Times New Roman",
+            )
+
+    ax.legend(loc="upper left", frameon=True, fontsize=11)
+    ax.tick_params(labelsize=11)
+    for lb in ax.get_yticklabels():
+        lb.set_family("Times New Roman")
+
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=DPI, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_3d_p_phi(
     df: pd.DataFrame,
     z_col: str,
@@ -253,8 +305,19 @@ def render_scope(scope_dir: Path, meta: dict) -> int:
         r"Industry Discrimination ($\eta^2_{industry}$)",
         out_dir / f"Fig5-6_3D_Sensitivity_Eta2__{tag_52}.png",
     )
-    print(f"[OK] {scope_dir.name}/论文定稿6图 已输出 6 张标准论文图 ({tag_51} | {tag_52})")
-    return 6
+
+    plot_2d_gamma_br0_brt(
+        df51,
+        out_dir / f"Fig5-7_Initial_and_Final_Bankruptcy_Rate__{tag_51}.png",
+    )
+    plot_2d_gamma_series(
+        df51, "dBR_mean", "#8E44AD",
+        "dBR (BRT - BR0)", "Secondary Bankruptcy Rate (dBR = BRT - BR0)",
+        out_dir / f"Fig5-8_Secondary_Bankruptcy_Rate_dBR__{tag_51}.png",
+        fmt="{:.4f}", int_yticks=False,
+    )
+    print(f"[OK] {scope_dir.name}/论文定稿6图 已输出 8 张标准论文图 ({tag_51} | {tag_52})")
+    return 8
 
 
 def main() -> None:

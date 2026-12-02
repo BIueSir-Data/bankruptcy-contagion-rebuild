@@ -11,6 +11,8 @@
    - `Fig5-1_Secondary_Conditional_Penetration_Rate__V2.1d_<scope>_gamma0.05-1.00_p0.5_phi0.5.png`（次生条件穿透率 $\bar{\lambda}$）
    - `Fig5-2_Steady_State_Convergence_Steps__V2.1d_<scope>_gamma0.05-1.00_p0.5_phi0.5.png`（稳态收敛步长 $\bar{T}_{conv}$）
    - `Fig5-3_Industry_Discrimination_Ratio__V2.1d_<scope>_gamma0.05-1.00_p0.5_phi0.5.png`（行业结构区分度 $\eta^2_{industry}$）
+   - `Fig5-7_Initial_and_Final_Bankruptcy_Rate__V2.1d_<scope>_gamma0.05-1.00_p0.5_phi0.5.png`（初始与最终破产比例 $BR_0$ & $BR_T$）
+   - `Fig5-8_Secondary_Bankruptcy_Rate_dBR__V2.1d_<scope>_gamma0.05-1.00_p0.5_phi0.5.png`（二次/次生破产比例 $\Delta BR = BR_T - BR_0$）
 2. **5.2 传导参数 (p, φ) 联合扫描 3D 散点图**（固定参数：`V2.1d`，`gamma=0.45`，联合扫描 `p=0.3-0.7` × `phi=0.3-0.7` 共 25 组）：
    - `Fig5-4_3D_Sensitivity_Lambda__V2.1d_<scope>_gamma0.45_p0.3-0.7_phi0.3-0.7.png`（次生条件穿透率 $\bar{\lambda}$）
    - `Fig5-5_3D_Sensitivity_Tconv__V2.1d_<scope>_gamma0.45_p0.3-0.7_phi0.3-0.7.png`（稳态收敛步长 $\bar{T}_{conv}$）
