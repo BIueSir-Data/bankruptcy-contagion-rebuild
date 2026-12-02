@@ -271,7 +271,7 @@ def main():
     t0 = time.time()
     flow_table, df_win, df_qcheck = audit_data(raw_root, industries, quarters, excluded_inds, strip_mode, logger)
 
-    clean_dir = os.path.join(out_root, "data", "clean")
+    clean_dir = os.path.join(out_root, "03_干净数据", "clean")
     os.makedirs(clean_dir, exist_ok=True)
     for dst_dir in (run_dir, clean_dir):
         flow_table.to_csv(os.path.join(dst_dir, "d0_sample_flow.csv"), index=False, encoding="utf-8-sig", na_rep="NA")

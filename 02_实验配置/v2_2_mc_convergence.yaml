@@ -1,12 +1,13 @@
 # ==============================================================================
-# V2.1c：完全覆盖 V2.1b（含毛利率 V2）+ 稀疏化骨干网络版 (sim_network: sparse)
+# V2.2 渐进版配置：完全覆盖 V2.1 + 叠加蒙特卡洛重复与置信区间（第 10 条）
 # ------------------------------------------------------------------------------
-# 在 V2.1b 基础上，将仿真网络从稠密全连接矩阵切换为 disparity_alpha=0.05
-# 显著性过滤后的稀疏骨干网，消除边权份额 share_up 被稀释至 ~1/N 的问题。
+# 完全继承 V2.0 + V2.1 的全部 11 条修正，并叠加第 10 条：
+#   [第 10 条] 每行业-季度至少 R=50 次独立种子重复；若 BRT 均值标准误 > 0.005 自动扩至 200 次，
+#              输出均值与 5%-95% 分位区间（用于正式定稿）。
 # ==============================================================================
-version_tag: "V2.1c"
-experiment_name: "V2_1c_sparse_network"
-raw_data_root: "data/clean"
+version_tag: "V2.2"
+experiment_name: "V2_2_mc_convergence"
+raw_data_root: "03_干净数据/clean"
 output_root: "."
 
 quarters:
@@ -42,17 +43,17 @@ model_params:
   phi: 0.5
   tmax: 1000
   disparity_alpha: 0.05
-  sim_network: "sparse"                 # <--- V2.1c 核心改动：稀疏骨干网 (alpha=0.05)
+  sim_network: "full"
   transpose_edges: false
 
-  # --- 完全继承 V2.1b（含毛利率 V2）---
+  # --- 继承 V2.0 + V2.1 全部修正 ---
   buffer_mode: "equity"
   delta_shock: 0.0
   vis_mode: "betweenness"
   vis_formula: "paper"
   alpha_p: 0.5
   gamma_v: 1.0
-  margin_mode: "v2_gross_nonneg"
+  margin_mode: "v1_net_nonneg"
   k_mode: "paper_rev_over_cost"
   require_cost_gt_zero: true
   direct_delta_s: true
@@ -63,9 +64,10 @@ model_params:
   stop_mode: "dual_criterion"
   stop_tol: 1.0e-6
 
-  n_repeats: 1
-  auto_expand_se: 0.0
-  max_repeats: 1
+  # --- V2.2 新增叠加修正（第 10 条：重复次数与标准误自动扩增）---
+  n_repeats: 50
+  auto_expand_se: 0.005
+  max_repeats: 200
   seed_salt: 0
 
 workers: 8

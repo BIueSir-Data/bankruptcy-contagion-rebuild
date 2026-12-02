@@ -352,7 +352,7 @@ def _export_scope(df_scope: pd.DataFrame, scope_dir: Path, scope_title: str) -> 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="V2.1d 高 γ (0.45) 与多参数敏感性分析（分别输出 29 主样本与 31 含金融）")
-    parser.add_argument("--config", default="configs/v2_1d_sensitivity_g045.yaml", help="配置文件路径")
+    parser.add_argument("--config", default="02_实验配置/v2_1d_sensitivity_g045.yaml", help="配置文件路径")
     parser.add_argument("--workers", type=int, default=None, help="并行进程数（推荐 8）")
     parser.add_argument("--scans", default=None, help="可选：逗号分隔要跑的扫描名，默认全部 4 组")
     parser.add_argument("--inds", default=None, help="可选：逗号分隔行业名用于冒烟测试")
@@ -394,7 +394,7 @@ def main() -> None:
     df_all = pd.DataFrame(all_rows)
     df_main = df_all[~df_all["Industry"].isin(excluded)].copy()
 
-    out_root = proj / "版本归档" / "V2.1d_高gamma敏感性分析"
+    out_root = proj / "00_最新产出与图表总汇" / "V2.1d_高gamma敏感性分析"
     out_root.mkdir(parents=True, exist_ok=True)
     # 保存配置副本
     (out_root / cfg_path.name).write_text(cfg_path.read_text(encoding="utf-8"), encoding="utf-8")

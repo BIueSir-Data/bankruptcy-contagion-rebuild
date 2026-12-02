@@ -205,7 +205,7 @@ def main() -> None:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=project_root / "data" / "clean",
+        default=project_root / "03_干净数据" / "clean",
         help="输出干净数据目录（默认 data/clean）",
     )
     args = parser.parse_args()

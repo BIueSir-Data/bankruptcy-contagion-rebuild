@@ -1,13 +1,13 @@
 # ==============================================================================
-# V2.2 渐进版配置：完全覆盖 V2.1 + 叠加蒙特卡洛重复与置信区间（第 10 条）
+# V2.1b：完全覆盖 V2.1 + 第 4 条 V2 毛利率版 (margin_mode: v2_gross_nonneg)
 # ------------------------------------------------------------------------------
-# 完全继承 V2.0 + V2.1 的全部 11 条修正，并叠加第 10 条：
-#   [第 10 条] 每行业-季度至少 R=50 次独立种子重复；若 BRT 均值标准误 > 0.005 自动扩至 200 次，
-#              输出均值与 5%-95% 分位区间（用于正式定稿）。
+# 对照 V2.1 (V1 净利润率 max(tau, 0))：
+#   使用毛利率 max(1 - operating_expense / revenue, 0) 替代净利润率，
+#   避免 24.9% 亏损企业因净利润为负被截断为 0 而免受上游/下游破产冲击。
 # ==============================================================================
-version_tag: "V2.2"
-experiment_name: "V2_2_mc_convergence"
-raw_data_root: "data/clean"
+version_tag: "V2.1b"
+experiment_name: "V2_1b_gross_margin"
+raw_data_root: "03_干净数据/clean"
 output_root: "."
 
 quarters:
@@ -46,14 +46,14 @@ model_params:
   sim_network: "full"
   transpose_edges: false
 
-  # --- 继承 V2.0 + V2.1 全部修正 ---
+  # --- 完全继承 V2.1，仅切换第 4 条为 V2 毛利率 ---
   buffer_mode: "equity"
   delta_shock: 0.0
   vis_mode: "betweenness"
   vis_formula: "paper"
   alpha_p: 0.5
   gamma_v: 1.0
-  margin_mode: "v1_net_nonneg"
+  margin_mode: "v2_gross_nonneg"        # <--- V2.1b 核心改动：毛利率 max(1 - E/R, 0)
   k_mode: "paper_rev_over_cost"
   require_cost_gt_zero: true
   direct_delta_s: true
@@ -64,10 +64,9 @@ model_params:
   stop_mode: "dual_criterion"
   stop_tol: 1.0e-6
 
-  # --- V2.2 新增叠加修正（第 10 条：重复次数与标准误自动扩增）---
-  n_repeats: 50
-  auto_expand_se: 0.005
-  max_repeats: 200
+  n_repeats: 1
+  auto_expand_se: 0.0
+  max_repeats: 1
   seed_salt: 0
 
 workers: 8

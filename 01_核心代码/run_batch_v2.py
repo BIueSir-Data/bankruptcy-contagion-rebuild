@@ -31,22 +31,22 @@ import pandas as pd
 # 默认批量执行的渐进版本队列：(配置文件相对路径, 归档目录名, 一句话版本说明)
 DEFAULT_QUEUE: List[Tuple[str, str, str]] = [
     (
-        "configs/v2_1b_gross_margin.yaml",
+        "02_实验配置/v2_1b_gross_margin.yaml",
         "V2.1b_毛利率版",
         "完全覆盖 V2.1，将第 4 条利润率由 V1 净利润率 max(τ,0) 切换为 V2 毛利率 max(1-E/R,0)",
     ),
     (
-        "configs/v2_1c_sparse_network.yaml",
+        "02_实验配置/v2_1c_sparse_network.yaml",
         "V2.1c_稀疏骨干网版",
         "完全覆盖 V2.1b（含毛利率 V2），将仿真网络由稠密全连接切换为 α=0.05 稀疏骨干网",
     ),
     (
-        "configs/v2_1d_weighted_all_pass.yaml",
+        "02_实验配置/v2_1d_weighted_all_pass.yaml",
         "V2.1d_全下游按权下传版",
         "完全覆盖 V2.1c，将第 7 条健康节点下传由 V1 随机单下游切换为 V2 按边权分摊全部下游",
     ),
     (
-        "configs/v2_1e_delta_stress_50pct.yaml",
+        "02_实验配置/v2_1e_delta_stress_50pct.yaml",
         "V2.1e_外生缓冲冲击50pct版",
         "完全覆盖 V2.1d，按第 11 条对全系统净资产缓冲施加 δ=50% 宏观压力扣减",
     ),
@@ -124,14 +124,14 @@ def main() -> None:
     args = parser.parse_args()
 
     proj = Path(__file__).resolve().parent.parent
-    runs_dir = proj / "runs"
-    archive_dir = proj / "版本归档"
+    runs_dir = proj / "06_原始运行日志_runs"
+    archive_dir = proj / "00_最新产出与图表总汇"
     archive_dir.mkdir(exist_ok=True)
 
     t_all = time.time()
     print("=" * 72)
     print(f"[STEP 0] 先运行单元测试 tests/test_engine_v2.py ...")
-    subprocess.run([sys.executable, str(proj / "tests" / "test_engine_v2.py")], cwd=str(proj), check=True)
+    subprocess.run([sys.executable, str(proj / "05_单元测试" / "test_engine_v2.py")], cwd=str(proj), check=True)
 
     summary_rows = []
 
@@ -159,7 +159,7 @@ def main() -> None:
         print("\n" + "=" * 72)
         print(f"[STEP {idx}/{len(DEFAULT_QUEUE)}] 运行 {ver_folder} ({cfg_rel}) | workers={args.workers}")
         t_start = time.time()
-        cmd = [sys.executable, str(proj / "src" / "run_v2.py"), "--config", str(cfg_path), "--workers", str(args.workers)]
+        cmd = [sys.executable, str(proj / "01_核心代码" / "run_v2.py"), "--config", str(cfg_path), "--workers", str(args.workers)]
         if args.inds:
             cmd += ["--inds", args.inds]
         subprocess.run(cmd, cwd=str(proj), check=True)

@@ -38,8 +38,8 @@ EXCLUDED = {"银行", "非银金融"}
 
 def main() -> None:
     proj_root = Path(__file__).resolve().parent.parent
-    raw_root = str(proj_root / "data" / "clean")
-    out_dir = proj_root / "版本归档" / "V2_辅助诊断_gamma单调性检验"
+    raw_root = str(proj_root / "03_干净数据" / "clean")
+    out_dir = proj_root / "00_最新产出与图表总汇" / "V2_辅助诊断_gamma单调性检验"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     inds = [x for x in discover_industries(raw_root) if x not in EXCLUDED]

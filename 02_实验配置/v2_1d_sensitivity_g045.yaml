@@ -7,7 +7,7 @@
 # ==============================================================================
 version_tag: "V2.1d_Sens_g045"
 experiment_name: "V2_1d_sensitivity_g045"
-raw_data_root: "data/clean"
+raw_data_root: "03_干净数据/clean"
 output_root: "."
 
 quarters:

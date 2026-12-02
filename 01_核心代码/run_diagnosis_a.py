@@ -472,14 +472,14 @@ def main() -> None:
 
     t0 = time.time()
     proj = Path(__file__).resolve().parent.parent
-    arch = proj / "版本归档"
+    arch = proj / "00_最新产出与图表总汇"
     out_dir = arch / "诊断A_冲击与缓冲尺度"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 先执行第一节第 1 条更正（D1 + V2_suite_comparison）
     fix_d1_and_v2_loss_tables(arch)
 
-    cfg_path = proj / "configs" / "v2_1d_weighted_all_pass.yaml"
+    cfg_path = proj / "02_实验配置" / "v2_1d_weighted_all_pass.yaml"
     cfg = load_config(str(cfg_path))
     raw_root = str(proj / cfg["raw_data_root"])
     quarters = list(cfg["quarters"])

@@ -58,7 +58,7 @@ def _subset_stats(df: pd.DataFrame) -> dict:
 
 def main() -> None:
     proj = Path(__file__).resolve().parent.parent
-    arch = proj / "版本归档"
+    arch = proj / "00_最新产出与图表总汇"
 
     comp_rows = []
     sri_ma4_cols = {}

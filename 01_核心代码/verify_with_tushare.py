@@ -135,7 +135,7 @@ def main() -> None:
         raise SystemExit("请通过 --token 或环境变量 TUSHARE_TOKEN 提供 Tushare Token。")
 
     proj_root = Path(__file__).resolve().parent.parent
-    clean_root = proj_root / "data" / "clean"
+    clean_root = proj_root / "03_干净数据" / "clean"
     old_diff_root = proj_root.parent
 
     all_records = []
@@ -162,7 +162,7 @@ def main() -> None:
         print(disp.to_string(index=False))
 
     out_df = pd.concat(all_records, ignore_index=True)
-    out_path = proj_root / "data" / "clean" / "tushare_double_check.csv"
+    out_path = proj_root / "03_干净数据" / "clean" / "tushare_double_check.csv"
     out_df.to_csv(out_path, index=False, encoding="utf-8-sig")
     print(f"\n[OK] 第三方核验明细已保存至: {out_path}")
 

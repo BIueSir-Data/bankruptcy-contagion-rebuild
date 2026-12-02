@@ -159,7 +159,7 @@ def plot_industry_cross_version_irci(arch: Path, out_path: Path) -> None:
 
 def main() -> None:
     proj = Path(__file__).resolve().parent.parent
-    arch = proj / "版本归档"
+    arch = proj / "00_最新产出与图表总汇"
     out = arch / "结果图与SRI总汇总"
     out.mkdir(parents=True, exist_ok=True)
 

@@ -59,7 +59,7 @@ def discover_industries(raw_root: str) -> list:
 def create_run_dir(out_root: str, exp_name: str, cfg_path: str):
     """在 runs/<YYYYMMDD_HHMMSS>_<exp_name>/ 下创建本次运行目录并保存配置副本与日志器。"""
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = os.path.join(out_root, "runs", f"{ts}_{exp_name}")
+    run_dir = os.path.join(out_root, "06_原始运行日志_runs", f"{ts}_{exp_name}")
     os.makedirs(run_dir, exist_ok=True)
     shutil.copy2(cfg_path, os.path.join(run_dir, os.path.basename(cfg_path)))
 
