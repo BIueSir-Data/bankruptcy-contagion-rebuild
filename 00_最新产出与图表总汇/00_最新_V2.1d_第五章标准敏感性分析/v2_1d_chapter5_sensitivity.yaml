@@ -1,0 +1,96 @@
+# ==============================================================================
+# V2.1d 第五章标准敏感性分析配置（1:1 复刻 Sensitivity_5_1 实验方案与双语出图）
+# ------------------------------------------------------------------------------
+# 结构说明：
+#   5.1 外部冲击情景划分（part51）：固定 p0=0.5, φ=0.5，扫描 20 档 γ ∈ [0.05..1.00]
+#       产出 λ̄ / T̄conv / η² / BR0 & BRT 与四相态演化图（图 5-1 ~ 图 5-5）
+#   5.2 传导动力学参数敏感性（part52）：锁定 γ=0.45，扫描 p0 × φ ∈ [0.3..0.7]^2 (25 组)
+#       基准组 [0.5, 0.5]，产出结构不变性 (S1-S3) 与趋势一致性 (T1-T4) 图表（图 5-6 ~ 图 5-13）
+# 两套独立口径一次跑完：Main29_不含金融/ & All31_含金融/（均含 中文版/、English/、表格/）
+# ==============================================================================
+version_tag: "V2.1d_Ch5_Sens"
+experiment_name: "V2_1d_chapter5_sensitivity"
+raw_data_root: "03_干净数据/clean"
+output_root: "."
+
+quarters:
+  - "2021q1"
+  - "2021q2"
+  - "2021q3"
+  - "2021q4"
+  - "2022q1"
+  - "2022q2"
+  - "2022q3"
+  - "2022q4"
+  - "2023q1"
+  - "2023q2"
+  - "2023q3"
+  - "2023q4"
+  - "2024q1"
+  - "2024q2"
+  - "2024q3"
+  - "2024q4"
+  - "2025q1"
+  - "2025q2"
+  - "2025q3"
+
+excluded_industries:
+  - "银行"
+  - "非银金融"
+
+strip_last_row_mode: "auto_by_name"
+
+base_params:
+  p0: 0.5
+  phi: 0.5
+  tmax: 1000
+  disparity_alpha: 0.05
+  sim_network: "sparse"
+  transpose_edges: false
+  buffer_mode: "equity"
+  delta_shock: 0.0
+  vis_mode: "betweenness"
+  vis_formula: "paper"
+  alpha_p: 0.5
+  gamma_v: 1.0
+  margin_mode: "v2_gross_nonneg"
+  k_mode: "paper_rev_over_cost"
+  require_cost_gt_zero: true
+  direct_delta_s: true
+  ego_mode: "all_neighbors"
+  secondary_impact_mode: "geometric_pb"
+  healthy_pass_mode: "v2_weighted_all"
+  update_mode: "synchronous"
+  stop_mode: "dual_criterion"
+  stop_tol: 1.0e-6
+  n_repeats: 1
+  seed_salt: 0
+
+part51_gamma_list:
+  - 0.05
+  - 0.10
+  - 0.15
+  - 0.20
+  - 0.25
+  - 0.30
+  - 0.35
+  - 0.40
+  - 0.45
+  - 0.50
+  - 0.55
+  - 0.60
+  - 0.65
+  - 0.70
+  - 0.75
+  - 0.80
+  - 0.85
+  - 0.90
+  - 0.95
+  - 1.00
+
+part52_gamma: 0.45
+part52_p_list: [0.3, 0.4, 0.5, 0.6, 0.7]
+part52_phi_list: [0.3, 0.4, 0.5, 0.6, 0.7]
+part52_base: [0.5, 0.5]
+
+workers: 8
