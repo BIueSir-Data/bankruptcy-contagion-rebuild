@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
+import yaml
 
 import matplotlib
 matplotlib.use("Agg")
@@ -166,7 +167,33 @@ def plot_3d_p_phi(
     plt.close(fig)
 
 
-def render_scope(scope_dir: Path) -> int:
+def _load_meta_params(sens_root: Path, proj: Path) -> dict:
+    """读取第五章敏感性分析配置文件，获取模型版本与固定参数。"""
+    cfg_candidates = [
+        sens_root / "v2_1d_chapter5_sensitivity.yaml",
+        proj / "02_实验配置/v2_1d_chapter5_sensitivity.yaml",
+    ]
+    cfg_path = next((p for p in cfg_candidates if p.exists()), None)
+    if cfg_path is None:
+        raise FileNotFoundError(f"未找到配置文件: {cfg_candidates}")
+    with open(cfg_path, "r", encoding="utf-8") as f:
+        cfg = yaml.safe_load(f) or {}
+
+    base = cfg.get("base_params", {})
+    version_tag = str(cfg.get("version_tag", "V2.1d")).split("_")[0]
+    return {
+        "model_tag": version_tag,
+        "p0": float(base["p0"]),
+        "phi": float(base["phi"]),
+        "part52_gamma": float(cfg["part52_gamma"]),
+    }
+
+
+def _scope_short_tag(scope_name: str) -> str:
+    return scope_name.split("_")[0]
+
+
+def render_scope(scope_dir: Path, meta: dict) -> int:
     t51_path = scope_dir / "表格" / "table_51_gamma_phases.csv"
     t52_path = scope_dir / "表格" / "table_52_scenarios.csv"
     if not t51_path.exists() or not t52_path.exists():
@@ -175,42 +202,58 @@ def render_scope(scope_dir: Path) -> int:
     df51 = pd.read_csv(t51_path)
     df52 = pd.read_csv(t52_path)
     out_dir = scope_dir / "论文定稿6图"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old_png in out_dir.glob("Fig5-*.png"):
+        old_png.unlink()
+
+    scope_tag = _scope_short_tag(scope_dir.name)
+    model_tag = meta["model_tag"]
+
+    g_min, g_max = float(df51["gamma"].min()), float(df51["gamma"].max())
+    tag_51 = f"{model_tag}_{scope_tag}_gamma{g_min:.2f}-{g_max:.2f}_p{meta['p0']:g}_phi{meta['phi']:g}"
+
+    p_min, p_max = float(df52["p"].min()), float(df52["p"].max())
+    phi_min, phi_max = float(df52["phi"].min()), float(df52["phi"].max())
+    tag_52 = (
+        f"{model_tag}_{scope_tag}_gamma{meta['part52_gamma']:g}_"
+        f"p{p_min:g}-{p_max:g}_phi{phi_min:g}-{phi_max:g}"
+    )
 
     plot_2d_gamma_series(
         df51, "lambda_bar", "#E74C3C",
         "lambda_bar", "Secondary Conditional Penetration Rate",
-        out_dir / "Fig5-1_Secondary_Conditional_Penetration_Rate.png",
+        out_dir / f"Fig5-1_Secondary_Conditional_Penetration_Rate__{tag_51}.png",
         fmt="{:.4f}", int_yticks=False,
     )
     plot_2d_gamma_series(
         df51, "tconv_bar", "#F39C12",
         "T_conv", "Steady-state Convergence Steps",
-        out_dir / "Fig5-2_Steady_State_Convergence_Steps.png",
+        out_dir / f"Fig5-2_Steady_State_Convergence_Steps__{tag_51}.png",
         fmt="{:.0f}", int_yticks=True,
     )
     plot_2d_gamma_series(
         df51, "eta2_ind", "#27AE60",
         "eta2_industry", "Industry Discrimination Ratio",
-        out_dir / "Fig5-3_Industry_Discrimination_Ratio.png",
+        out_dir / f"Fig5-3_Industry_Discrimination_Ratio__{tag_51}.png",
         fmt="{:.4f}", int_yticks=False,
     )
 
     plot_3d_p_phi(
         df52, "lambda_bar",
         r"Secondary Conditional Penetration Rate ($\bar{\lambda}$)",
-        out_dir / "Fig5-4_3D_Sensitivity_Lambda.png",
+        out_dir / f"Fig5-4_3D_Sensitivity_Lambda__{tag_52}.png",
     )
     plot_3d_p_phi(
         df52, "T_conv",
         r"Convergence Steps ($\bar{T}_{conv}$)",
-        out_dir / "Fig5-5_3D_Sensitivity_Tconv.png",
+        out_dir / f"Fig5-5_3D_Sensitivity_Tconv__{tag_52}.png",
     )
     plot_3d_p_phi(
         df52, "eta2",
         r"Industry Discrimination ($\eta^2_{industry}$)",
-        out_dir / "Fig5-6_3D_Sensitivity_Eta2.png",
+        out_dir / f"Fig5-6_3D_Sensitivity_Eta2__{tag_52}.png",
     )
-    print(f"[OK] {scope_dir.name}/论文定稿6图 已输出 6 张标准论文图")
+    print(f"[OK] {scope_dir.name}/论文定稿6图 已输出 6 张标准论文图 ({tag_51} | {tag_52})")
     return 6
 
 
@@ -224,10 +267,11 @@ def main() -> None:
     args = parser.parse_args()
     proj = Path(__file__).resolve().parent.parent
     sens_root = proj / args.root
+    meta = _load_meta_params(sens_root, proj)
 
     total = 0
     for scope in ["Main29_不含金融", "All31_含金融"]:
-        total += render_scope(sens_root / scope)
+        total += render_scope(sens_root / scope, meta)
     print(f"[DONE] 全部 {total} 张定稿图输出完成！")
 
 
