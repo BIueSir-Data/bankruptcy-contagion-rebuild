@@ -163,6 +163,126 @@ def plot_2d_gamma_br0_brt(df: pd.DataFrame, out_path: Path) -> None:
     plt.close(fig)
 
 
+def plot_2d_gamma_lambda_log(df: pd.DataFrame, out_path: Path) -> None:
+    """绘制次生条件穿透率 (lambda_bar) 的对数坐标图（零值区间作明确注释）。"""
+    df = df.sort_values("gamma").reset_index(drop=True)
+    x_idx = np.arange(len(df))
+    y = df["lambda_bar"].values.astype(float)
+    labels = [_format_gamma_label(g) for g in df["gamma"].values]
+
+    pos_mask = np.isfinite(y) & (y > 0)
+    zero_gammas = [_format_gamma_label(g) for g, m in zip(df["gamma"].values, pos_mask) if not m]
+
+    fig, ax = plt.subplots(figsize=(10.5, 6.0))
+    if np.any(pos_mask):
+        ax.plot(
+            x_idx[pos_mask], y[pos_mask], "-s",
+            color="#E74C3C", linewidth=2.0, markersize=7,
+            markerfacecolor="#E74C3C", markeredgecolor="#E74C3C",
+        )
+        ax.set_yscale("log")
+        ymin = float(np.nanmin(y[pos_mask]))
+        ymax = float(np.nanmax(y[pos_mask]))
+        ax.set_ylim(ymin * 0.4, ymax * 3.2)
+        for xi, yi in zip(x_idx[pos_mask], y[pos_mask]):
+            txt = f"{yi:.4f}" if yi >= 1e-4 else f"{yi:.1e}"
+            ax.text(
+                xi, yi * 1.22, txt,
+                ha="center", va="bottom", fontsize=9.0, family="Times New Roman",
+            )
+
+    ax.set_xticks(x_idx)
+    ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=11, family="Times New Roman")
+    ax.set_xlabel("Initial Shock Percentile (gamma)", fontsize=13, fontweight="bold", family="Times New Roman")
+    ax.set_ylabel(r"Secondary Conditional Penetration Rate ($\bar{\lambda}$, log scale)", fontsize=12.5, fontweight="bold", family="Times New Roman")
+    ax.set_title("Secondary Conditional Penetration Rate (Log Scale)", fontsize=15, fontweight="bold", family="Times New Roman", pad=12)
+    ax.grid(True, which="both", linestyle="--", alpha=0.35)
+
+    if zero_gammas:
+        note = f"Note: gamma = {', '.join(zero_gammas)} have lambda_bar = 0 (not shown on log axis)"
+        ax.text(
+            0.02, 0.95, note, transform=ax.transAxes,
+            ha="left", va="top", fontsize=9.5, family="Times New Roman",
+            bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#CCCCCC", alpha=0.9),
+        )
+
+    ax.tick_params(labelsize=11)
+    for lb in ax.get_yticklabels():
+        lb.set_family("Times New Roman")
+
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=DPI, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_2d_gamma_three_loss_ratios(df: pd.DataFrame, out_path: Path) -> None:
+    """绘制三类净资产损失率双联图：直接损失率 vs 总损失率（上）与传播新增损失率（下）。"""
+    df = df.sort_values("gamma").reset_index(drop=True)
+    x_idx = np.arange(len(df))
+    y_dir = df["Direct_Loss_Ratio"].values.astype(float)
+    y_tot = df["Total_Loss_Ratio"].values.astype(float)
+    y_prop = df["Prop_Added_Loss_Ratio"].values.astype(float)
+    labels = [_format_gamma_label(g) for g in df["gamma"].values]
+
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10.5, 8.6), sharex=True)
+
+    ax1.plot(
+        x_idx, y_dir, "-o",
+        color="#2E86C1", linewidth=2.0, markersize=6.0,
+        markerfacecolor="#2E86C1", markeredgecolor="#2E86C1",
+        label="Direct Loss Ratio (prop off)",
+    )
+    ax1.plot(
+        x_idx, y_tot, "-s",
+        color="#C0392B", linewidth=2.0, markersize=6.0,
+        markerfacecolor="#C0392B", markeredgecolor="#C0392B",
+        label="Total Loss Ratio (prop on)",
+    )
+    y1_min = float(min(np.nanmin(y_dir), np.nanmin(y_tot)))
+    y1_max = float(max(np.nanmax(y_dir), np.nanmax(y_tot)))
+    span1 = max(y1_max - y1_min, 1e-4)
+    ax1.set_ylim(y1_min - span1 * 0.08, y1_max + span1 * 0.16)
+    for xi, yi in zip(x_idx, y_tot):
+        if np.isfinite(yi):
+            ax1.text(xi, yi + span1 * 0.025, f"{yi:.3f}", ha="center", va="bottom", fontsize=9.0, family="Times New Roman")
+    ax1.set_ylabel("Equity Loss Ratio", fontsize=12.5, fontweight="bold", family="Times New Roman")
+    ax1.set_title("(a) Direct Loss Ratio vs. Total Loss Ratio", fontsize=13.5, fontweight="bold", family="Times New Roman", pad=8)
+    ax1.grid(True, linestyle="--", alpha=0.35)
+    ax1.legend(loc="upper left", frameon=True, fontsize=10.5)
+
+    ax2.plot(
+        x_idx, y_prop, "-^",
+        color="#27AE60", linewidth=2.0, markersize=6.5,
+        markerfacecolor="#27AE60", markeredgecolor="#27AE60",
+        label="Prop-Added Loss Ratio (Total - Direct)",
+    )
+    y2_min, y2_max = float(np.nanmin(y_prop)), float(np.nanmax(y_prop))
+    span2 = max(y2_max - y2_min, 1e-4)
+    ax2.set_ylim(y2_min - span2 * 0.10, y2_max + span2 * 0.18)
+    for xi, yi in zip(x_idx, y_prop):
+        if np.isfinite(yi):
+            ax2.text(xi, yi + span2 * 0.03, f"{yi:.4f}", ha="center", va="bottom", fontsize=9.0, family="Times New Roman")
+    ax2.set_xticks(x_idx)
+    ax2.set_xticklabels(labels, rotation=45, ha="right", fontsize=11, family="Times New Roman")
+    ax2.set_xlabel("Initial Shock Percentile (gamma)", fontsize=13, fontweight="bold", family="Times New Roman")
+    ax2.set_ylabel("Prop-Added Loss Ratio", fontsize=12.5, fontweight="bold", family="Times New Roman")
+    ax2.set_title("(b) Propagation-Added Loss Ratio (Total - Direct)", fontsize=13.5, fontweight="bold", family="Times New Roman", pad=8)
+    ax2.grid(True, linestyle="--", alpha=0.35)
+    ax2.legend(loc="upper left", frameon=True, fontsize=10.5)
+
+    for ax in (ax1, ax2):
+        ax.tick_params(labelsize=11)
+        for lb in ax.get_yticklabels():
+            lb.set_family("Times New Roman")
+
+    fig.suptitle("Three Equity Loss Ratios across External Shock Intensity (gamma)", fontsize=15, fontweight="bold", family="Times New Roman", y=0.98)
+    fig.tight_layout(rect=[0, 0, 1, 0.955])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=DPI, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_3d_p_phi(
     df: pd.DataFrame,
     z_col: str,
@@ -277,6 +397,10 @@ def render_scope(scope_dir: Path, meta: dict) -> int:
         out_dir / f"Fig5-1_Secondary_Conditional_Penetration_Rate__{tag_51}.png",
         fmt="{:.4f}", int_yticks=False,
     )
+    plot_2d_gamma_lambda_log(
+        df51,
+        out_dir / f"Fig5-1b_Secondary_Conditional_Penetration_Rate_LogScale__{tag_51}.png",
+    )
     plot_2d_gamma_series(
         df51, "tconv_bar", "#F39C12",
         "T_conv", "Steady-state Convergence Steps",
@@ -316,8 +440,12 @@ def render_scope(scope_dir: Path, meta: dict) -> int:
         out_dir / f"Fig5-8_Secondary_Bankruptcy_Rate_dBR__{tag_51}.png",
         fmt="{:.4f}", int_yticks=False,
     )
-    print(f"[OK] {scope_dir.name}/论文定稿6图 已输出 8 张标准论文图 ({tag_51} | {tag_52})")
-    return 8
+    plot_2d_gamma_three_loss_ratios(
+        df51,
+        out_dir / f"Fig5-9_Three_Loss_Ratios__{tag_51}.png",
+    )
+    print(f"[OK] {scope_dir.name}/论文定稿6图 已输出 10 张标准论文图 ({tag_51} | {tag_52})")
+    return 10
 
 
 def main() -> None:

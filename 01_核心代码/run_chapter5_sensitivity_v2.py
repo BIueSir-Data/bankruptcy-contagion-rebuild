@@ -49,27 +49,6 @@ DPI = 300
 ALPHA_KW = 0.001
 CMAP_RISK = LinearSegmentedColormap.from_list("risk", ["#F7F9FB", "#9EC5E0", "#3B7EA1", "#1B4F72"])
 
-PHASES = [
-    ("sub", 0.05, 0.175, "#EAF3FA"),
-    ("eff", 0.175, 0.325, "#D6EAF8"),
-    ("sup", 0.325, 0.625, "#FDEBD0"),
-    ("sat", 0.625, 1.00, "#FADBD8"),
-]
-PHASE_NAME = {
-    "en": {
-        "sub": "Sub-critical damped",
-        "eff": "Effective structural evolution",
-        "sup": "Super-critical avalanche",
-        "sat": "Saturated exhaustion / lock-in",
-    },
-    "zh": {
-        "sub": "亚临界阻尼相",
-        "eff": "有效结构演化相",
-        "sup": "超临界雪崩相",
-        "sat": "饱和耗尽死锁相",
-    },
-}
-
 IND_EN = {
     "交通运输": "Transportation", "休闲服务": "Leisure Services", "传媒": "Media",
     "公用事业": "Utilities", "农林牧渔": "Agriculture", "化工": "Chemicals",
@@ -93,15 +72,21 @@ TEXT = {
         "y_tconv": r"Convergence step  $\bar{T}_{conv}$",
         "y_eta2": r"Industry differentiation  $\eta^{2}_{Industry}$",
         "y_br": "Bankruptcy rate",
-        "t_lambda": "Phase Transition of Shock Intensity (V2.1d)",
+        "t_lambda": "Secondary Conditional Penetration vs Shock Intensity (V2.1d)",
         "t_tconv": "Multi-hop Cascade Duration (V2.1d)",
         "t_eta2": "Industry Structural Differentiation (V2.1d)",
-        "t_br": "Exogenous Shock Triggering vs Cumulative Exhaustion (V2.1d)",
+        "t_br": "Initial vs Final Bankruptcy Rate (V2.1d)",
         "l_br0": r"$BR_0$ (initial)", "l_brt": r"$BR_T$ (final)",
-        "sup": r"Four Phase States of External Shock Intensity  $\gamma$ (V2.1d)",
+        "sup": r"External Shock Intensity ($\gamma$) Sweep Overview (V2.1d)",
         "a1": r"$\gamma^{*}$=0.25", "a2": r"$\gamma$=0.45", "xsym": r"$\gamma$",
         "p1": "(a) Secondary conditional penetration", "p2": "(b) Cascade duration",
-        "p3": "(c) Industry differentiation", "p4": "(d) Triggering vs cumulative exhaustion",
+        "p3": "(c) Industry differentiation", "p4": "(d) Initial vs final bankruptcy rate",
+        "loss_t": "Three Equity Loss Ratios vs External Shock Intensity (V2.1d)",
+        "loss_y1": "Equity Loss Ratio", "loss_y2": "Propagation-Added Loss Ratio",
+        "loss_dir": "Direct Loss Ratio (prop off)", "loss_tot": "Total Loss Ratio (prop on)",
+        "loss_prop": "Prop-Added Loss Ratio (Total - Direct)",
+        "loss_p1": "(a) Direct Loss Ratio vs Total Loss Ratio",
+        "loss_p2": "(b) Propagation-Added Loss Ratio (Total - Direct)",
         "rho_t": "Industry Rank Spearman %s Matrix",
         "rho_s": "(%s = %g, n = %d scenarios)",
         "tb_y": "Jaccard similarity vs baseline", "tb_t": "Top / Bottom 5 Industry Set Invariance",
@@ -134,15 +119,21 @@ TEXT = {
         "y_tconv": "稳态收敛步长  T̄conv",
         "y_eta2": "行业结构区分度  η²",
         "y_br": "破产率",
-        "t_lambda": "冲击强度的相态跃迁（V2.1d）",
+        "t_lambda": "次生条件穿透率随冲击强度演化（V2.1d）",
         "t_tconv": "多跳级联持续期（V2.1d）",
         "t_eta2": "行业结构区分度（V2.1d）",
-        "t_br": "外生冲击触发与累积耗竭（V2.1d）",
+        "t_br": "初始与期末破产率对比（V2.1d）",
         "l_br0": "BR0（初始）", "l_brt": "BRT（期末）",
-        "sup": "外部冲击强度 γ 的四相态演化（V2.1d）",
+        "sup": "外部冲击强度 γ 扫描演化总览（V2.1d）",
         "a1": "γ*=0.25", "a2": "γ=0.45", "xsym": "γ",
         "p1": "（a）次生条件穿透率", "p2": "（b）级联持续期",
-        "p3": "（c）行业结构区分度", "p4": "（d）触发与累积耗竭",
+        "p3": "（c）行业结构区分度", "p4": "（d）初始与期末破产率",
+        "loss_t": "三类损失率随外部冲击强度 γ 的演化（V2.1d）",
+        "loss_y1": "净资产损失率", "loss_y2": "传播新增损失率",
+        "loss_dir": "直接损失率（传播关闭）", "loss_tot": "总损失率（传播开启）",
+        "loss_prop": "传播新增损失率（总损失 - 直接损失）",
+        "loss_p1": "（a）直接损失率 vs 总损失率",
+        "loss_p2": "（b）传播新增损失率（总损失 - 直接损失）",
         "rho_t": "行业位序 Spearman %s 相关矩阵",
         "rho_s": "（%s = %g，%d 个情景）",
         "tb_y": "与基准组的 Jaccard 相似度", "tb_t": "头尾 5 行业集合不变性",
@@ -190,11 +181,6 @@ def style_ax(ax, ff: List[str], size: float = 9) -> None:
     for lb in ax.get_xticklabels() + ax.get_yticklabels():
         lb.set_family(ff)
     ax.grid(True, alpha=0.3, linestyle="--")
-
-
-def draw_phase_bands(ax) -> None:
-    for _, lo, hi, c in PHASES:
-        ax.axvspan(lo, hi, color=c, zorder=0)
 
 
 def draw_anchors(ax, ff: List[str], a1: str, a2: str) -> None:
@@ -397,17 +383,8 @@ def run_part51_report(df_p51: pd.DataFrame, scope_dir: Path, langs: List[str]) -
     rows = []
     for g_val, grp in df_p51.groupby("gamma"):
         m = _compute_panel_metrics(grp)
-        phase_zh = "-"
-        phase_en = "-"
-        for k, lo, hi, _ in PHASES:
-            if lo <= g_val <= hi:
-                phase_zh = PHASE_NAME["zh"][k]
-                phase_en = PHASE_NAME["en"][k]
-                break
         rows.append({
             "gamma": float(g_val),
-            "phase_zh": phase_zh,
-            "phase_en": phase_en,
             "lambda_bar": m["lambda_bar"],
             "tconv_bar": m["tconv_bar"],
             "eta2_ind": m["eta2_ind"],
@@ -432,6 +409,10 @@ def run_part51_report(df_p51: pd.DataFrame, scope_dir: Path, langs: List[str]) -
         ff = set_lang(lang)
         t = TEXT[lang]
         out_dir = scope_dir / ("中文版" if lang == "zh" else "English")
+        for old_name in ["图5-1_γ四相态演化总览.png", "Fig5-1_Gamma_Four_Phase_Overview.png"]:
+            old_p = out_dir / old_name
+            if old_p.exists():
+                old_p.unlink()
 
         fig_specs = [
             (
@@ -449,7 +430,6 @@ def run_part51_report(df_p51: pd.DataFrame, scope_dir: Path, langs: List[str]) -
         ]
         for fname, col, fmt, color, ylabel, title, yticks in fig_specs:
             fig, ax = plt.subplots(figsize=(7.2, 4.6))
-            draw_phase_bands(ax)
             ax.plot(g_arr, sum_df[col], fmt, color=color, linewidth=1.8, markersize=5,
                     markeredgecolor="black", markeredgewidth=0.4)
             ax.set_xlim(0.03, 1.02)
@@ -464,7 +444,6 @@ def run_part51_report(df_p51: pd.DataFrame, scope_dir: Path, langs: List[str]) -
 
         # 图 5-5：同时绘制 BR0（初始）与 BRT（期末）
         fig, ax = plt.subplots(figsize=(7.2, 4.6))
-        draw_phase_bands(ax)
         ax.plot(g_arr, sum_df["br0_mean"], "-o", color="#2E86C1", linewidth=1.8, markersize=5,
                 markeredgecolor="black", markeredgewidth=0.4, label=t["l_br0"])
         ax.plot(g_arr, sum_df["brt_mean"], "-s", color="#C0392B", linewidth=1.8, markersize=5,
@@ -478,28 +457,54 @@ def run_part51_report(df_p51: pd.DataFrame, scope_dir: Path, langs: List[str]) -
         ax.legend(prop={"family": ff, "size": 9}, loc="upper left")
         save_fig(fig, out_dir, "图5-5_初始与期末破产率.png" if lang == "zh" else "Fig5-5_BR0_BRT.png")
 
-        # 图 5-1：2×2 四相态汇总
-        fig, axes = plt.subplots(2, 2, figsize=(12.6, 8.8))
-        ax = axes[0, 0]; draw_phase_bands(ax)
+        # 图 5-5b：三类损失率（直接、总、传播新增）随 γ 演化（双联图）
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(7.6, 7.0), sharex=True)
+        ax1.plot(g_arr, sum_df["Direct_Loss_Ratio"], "-o", color="#2E86C1", linewidth=1.8, markersize=5,
+                 markeredgecolor="black", markeredgewidth=0.4, label=t["loss_dir"])
+        ax1.plot(g_arr, sum_df["Total_Loss_Ratio"], "-s", color="#C0392B", linewidth=1.8, markersize=5,
+                 markeredgecolor="black", markeredgewidth=0.4, label=t["loss_tot"])
+        ax1.set_ylabel(t["loss_y1"], fontsize=10.5, fontweight="bold", family=ff)
+        ax1.set_title(t["loss_p1"], fontsize=10.5, fontweight="bold", family=ff)
+        style_ax(ax1, ff)
+        draw_anchors(ax1, ff, t["a1"], t["a2"])
+        ax1.legend(prop={"family": ff, "size": 9}, loc="upper left")
+
+        ax2.plot(g_arr, sum_df["Prop_Added_Loss_Ratio"], "-^", color="#27AE60", linewidth=1.8, markersize=5,
+                 markeredgecolor="black", markeredgewidth=0.4, label=t["loss_prop"])
+        ax2.set_xlim(0.03, 1.02)
+        ax2.set_xlabel(t["xlabel"], fontsize=10.5, fontweight="bold", family=ff)
+        ax2.set_ylabel(t["loss_y2"], fontsize=10.5, fontweight="bold", family=ff)
+        ax2.set_title(t["loss_p2"], fontsize=10.5, fontweight="bold", family=ff)
+        style_ax(ax2, ff)
+        draw_anchors(ax2, ff, t["a1"], t["a2"])
+        ax2.legend(prop={"family": ff, "size": 9}, loc="upper left")
+
+        fig.suptitle(t["loss_t"], fontsize=12, fontweight="bold", family=ff)
+        fig.tight_layout(rect=[0, 0, 1, 0.96])
+        save_fig(fig, out_dir, "图5-5b_三类损失率随γ演化.png" if lang == "zh" else "Fig5-5b_Three_Loss_Ratios.png")
+
+        # 图 5-1：2×2 γ 扫描总览（无相态底色与名称）
+        fig, axes = plt.subplots(2, 2, figsize=(12.6, 8.6))
+        ax = axes[0, 0]
         ax.plot(g_arr, sum_df["lambda_bar"], "-o", color="#1F618D", linewidth=1.7, markersize=4)
         ax.set_ylabel(t["y_lambda"], fontsize=10, fontweight="bold", family=ff)
         ax.set_title(t["p1"], fontsize=10.5, fontweight="bold", family=ff)
         style_ax(ax, ff); draw_anchors(ax, ff, t["a1"], t["a2"])
 
-        ax = axes[0, 1]; draw_phase_bands(ax)
+        ax = axes[0, 1]
         ax.plot(g_arr, sum_df["tconv_bar"], "-s", color="#B9770E", linewidth=1.7, markersize=4)
         ax.set_yticks(t_ticks)
         ax.set_ylabel(t["y_tconv"], fontsize=10, fontweight="bold", family=ff)
         ax.set_title(t["p2"], fontsize=10.5, fontweight="bold", family=ff)
         style_ax(ax, ff); draw_anchors(ax, ff, t["a1"], t["a2"])
 
-        ax = axes[1, 0]; draw_phase_bands(ax)
+        ax = axes[1, 0]
         ax.plot(g_arr, sum_df["eta2_ind"], "-^", color="#1E8449", linewidth=1.7, markersize=4)
         ax.set_ylabel(t["y_eta2"], fontsize=10, fontweight="bold", family=ff)
         ax.set_title(t["p3"], fontsize=10.5, fontweight="bold", family=ff)
         style_ax(ax, ff); draw_anchors(ax, ff, t["a1"], t["a2"])
 
-        ax = axes[1, 1]; draw_phase_bands(ax)
+        ax = axes[1, 1]
         ax.plot(g_arr, sum_df["br0_mean"], "-o", color="#2E86C1", linewidth=1.7, markersize=4, label=t["l_br0"])
         ax.plot(g_arr, sum_df["brt_mean"], "-s", color="#C0392B", linewidth=1.7, markersize=4, label=t["l_brt"])
         ax.set_ylabel(t["y_br"], fontsize=10, fontweight="bold", family=ff)
@@ -510,12 +515,9 @@ def run_part51_report(df_p51: pd.DataFrame, scope_dir: Path, langs: List[str]) -
         for ax_sub in axes.ravel():
             ax_sub.set_xlim(0.03, 1.02)
             ax_sub.set_xlabel(t["xsym"], fontsize=11, fontweight="bold", family=ff)
-        handles = [plt.Rectangle((0, 0), 1, 1, color=c, alpha=0.9) for _, _, _, c in PHASES]
-        fig.legend(handles, [PHASE_NAME[lang][k] for k, _, _, _ in PHASES], loc="lower center",
-                   ncol=4, prop={"family": ff, "size": 9}, frameon=False, bbox_to_anchor=(0.5, -0.015))
         fig.suptitle(t["sup"], fontsize=13, fontweight="bold", family=ff)
-        fig.tight_layout(rect=[0, 0.035, 1, 0.96])
-        save_fig(fig, out_dir, "图5-1_γ四相态演化总览.png" if lang == "zh" else "Fig5-1_Gamma_Four_Phase_Overview.png")
+        fig.tight_layout(rect=[0, 0, 1, 0.96])
+        save_fig(fig, out_dir, "图5-1_γ扫描演化总览.png" if lang == "zh" else "Fig5-1_Gamma_Sweep_Overview.png")
 
 
 # ============================ 5.2 出表与出图 ============================
@@ -864,6 +866,7 @@ def main() -> None:
     parser.add_argument("--inds", default=None, help="可选：逗号分隔行业名用于快速冒烟测试")
     parser.add_argument("--gammas", default=None, help="可选：覆盖 part51_gamma_list")
     parser.add_argument("--out-dir", default="00_最新产出与图表总汇/00_最新_V2.1d_第五章标准敏感性分析")
+    parser.add_argument("--from-cache", action="store_true", help="直接从 All31_含金融/cache 读取面板缓存重新出表出图（零仿真）")
     args = parser.parse_args()
 
     t0 = time.time()
@@ -899,16 +902,23 @@ def main() -> None:
     df_52_all = pd.DataFrame()
 
     if args.part in ("all", "51"):
-        gamma_list = [float(x) for x in args.gammas.split(",")] if args.gammas else [float(x) for x in cfg["part51_gamma_list"]]
-        print(f"[5.1] 扫描 γ ({len(gamma_list)} 档): {gamma_list[0]}..{gamma_list[-1]}")
-        tasks_51 = [(raw_root, ind, q, gamma_list, base_params, strip_mode) for ind in inds for q in quarters]
-        if workers > 1 and len(tasks_51) > 4:
-            with Pool(workers) as pool:
-                nested = pool.map(_worker_part51, tasks_51)
+        if args.from_cache:
+            c51 = out_root / "All31_含金融/cache/panel_part51_gamma.csv"
+            if not c51.exists():
+                raise FileNotFoundError(f"未找到 5.1 缓存文件: {c51}")
+            df_51_all = pd.read_csv(c51)
+            print(f"[5.1] 从缓存读取 {len(df_51_all)} 条记录，重新出表出图...")
         else:
-            nested = [_worker_part51(t) for t in tasks_51]
-        df_51_all = pd.DataFrame([r for chunk in nested for r in chunk])
-        print(f"[5.1] 仿真完成，累计 {len(df_51_all)} 条记录，开始出表出图...")
+            gamma_list = [float(x) for x in args.gammas.split(",")] if args.gammas else [float(x) for x in cfg["part51_gamma_list"]]
+            print(f"[5.1] 扫描 γ ({len(gamma_list)} 档): {gamma_list[0]}..{gamma_list[-1]}")
+            tasks_51 = [(raw_root, ind, q, gamma_list, base_params, strip_mode) for ind in inds for q in quarters]
+            if workers > 1 and len(tasks_51) > 4:
+                with Pool(workers) as pool:
+                    nested = pool.map(_worker_part51, tasks_51)
+            else:
+                nested = [_worker_part51(t) for t in tasks_51]
+            df_51_all = pd.DataFrame([r for chunk in nested for r in chunk])
+            print(f"[5.1] 仿真完成，累计 {len(df_51_all)} 条记录，开始出表出图...")
         run_part51_report(df_51_all[~df_51_all["Industry"].isin(excluded)].copy(), out_root / "Main29_不含金融", langs)
         run_part51_report(df_51_all.copy(), out_root / "All31_含金融", langs)
 
@@ -917,41 +927,49 @@ def main() -> None:
         p_list = [float(x) for x in cfg["part52_p_list"]]
         phi_list = [float(x) for x in cfg["part52_phi_list"]]
         base_pair = tuple(float(x) for x in cfg["part52_base"])
-        print(f"[5.2] 扫描 γ={g_fixed}, p×φ = {len(p_list)}×{len(phi_list)} = {len(p_list)*len(phi_list)} 组...")
-        tasks_52 = [(raw_root, ind, q, g_fixed, p_list, phi_list, base_params, strip_mode) for ind in inds for q in quarters]
-        if workers > 1 and len(tasks_52) > 4:
-            with Pool(workers) as pool:
-                nested = pool.map(_worker_part52, tasks_52)
+        if args.from_cache:
+            c52 = out_root / "All31_含金融/cache/panel_part52_pphi.csv"
+            if not c52.exists():
+                raise FileNotFoundError(f"未找到 5.2 缓存文件: {c52}")
+            df_52_all = pd.read_csv(c52)
+            print(f"[5.2] 从缓存读取 {len(df_52_all)} 条记录，重新出表出图...")
         else:
-            nested = [_worker_part52(t) for t in tasks_52]
-        df_52_all = pd.DataFrame([r for chunk in nested for r in chunk])
-        print(f"[5.2] 仿真完成，累计 {len(df_52_all)} 条记录，开始结构/趋势检验与双语出图...")
+            print(f"[5.2] 扫描 γ={g_fixed}, p×φ = {len(p_list)}×{len(phi_list)} = {len(p_list)*len(phi_list)} 组...")
+            tasks_52 = [(raw_root, ind, q, g_fixed, p_list, phi_list, base_params, strip_mode) for ind in inds for q in quarters]
+            if workers > 1 and len(tasks_52) > 4:
+                with Pool(workers) as pool:
+                    nested = pool.map(_worker_part52, tasks_52)
+            else:
+                nested = [_worker_part52(t) for t in tasks_52]
+            df_52_all = pd.DataFrame([r for chunk in nested for r in chunk])
+            print(f"[5.2] 仿真完成，累计 {len(df_52_all)} 条记录，开始结构/趋势检验与双语出图...")
         run_part52_report(df_52_all[~df_52_all["Industry"].isin(excluded)].copy(),
                           out_root / "Main29_不含金融", g_fixed, p_list, phi_list, base_pair, langs)
         run_part52_report(df_52_all.copy(),
                           out_root / "All31_含金融", g_fixed, p_list, phi_list, base_pair, langs)
 
-    # 写入 README.md 目录索引
-    readme = f"""# V2.1d 第五章标准敏感性分析汇总（1:1 复刻原第五章方案）
+    if not args.from_cache:
+        # 写入 README.md 目录索引（仅在全量运行生成时更新默认模板；--from-cache 保留手工维护版 README）
+        readme = f"""# V2.1d 第五章标准敏感性分析汇总（1:1 复刻原第五章方案）
 
 - **基准模型**：`V2.1d`（净资产缓冲、毛利率 V2、稀疏骨干网、全下游按权下传、同步更新、双重早停）
 - **复现命令**：`python 01_核心代码/run_chapter5_sensitivity_v2.py --workers 8`
 - **运行记录**：`commit={commit}`，总耗时 `{time.time() - t0:.1f}s`
-- **双口径目录**：`Main29_不含金融/`（29 个实体主样本）与 `All31_含金融/`（31 全行业对照），每套内均含 `中文版/`、`English/`、`表格/`。
+- **双口径目录**：`Main29_不含金融/`（29 个实体主样本）与 `All31_含金融/`（31 全行业对照），每套内均含 `论文定稿6图/`、`中文版/`、`English/`、`表格/`。
 
-## 图表目录（共 13 张核心图 + 4 张汇总表）
-1. **5.1 外部冲击强度 γ 的四相态演化（图 5-1 ~ 图 5-5）**
-   - `图5-1_γ四相态演化总览.png`（`λ̄ / T̄conv / η² / BR0 & BRT` 2×2 总览）
+## 图表目录（共 14 张图 + 4 张汇总表）
+1. **5.1 外部冲击强度 γ 扫描演化（图 5-1 ~ 图 5-5b，不含写死相态名称与底色）**
+   - `图5-1_γ扫描演化总览.png`（`λ̄ / T̄conv / η² / BR0 & BRT` 2×2 总览）
    - `图5-2_次生条件穿透率.png`、`图5-3_稳态收敛步长.png`、`图5-4_行业结构区分度.png`
-   - `图5-5_初始与期末破产率.png`（同时绘出初始破产率 `BR0` 与期末破产率 `BRT`）
+   - `图5-5_初始与期末破产率.png`、`图5-5b_三类损失率随γ演化.png`
    - 汇总表：`table_51_gamma_phases.csv`（含 `Direct_Loss_Ratio / Total_Loss_Ratio / Prop_Added_Loss_Ratio`）
-2. **5.2 传导参数 p × φ 敏感性：结构不变性与趋势一致性（图 5-6 ~ 图 5-13）**
+2. **5.2 传导参数 p × φ 敏感性（图 5-6 ~ 图 5-13）**
    - `图5-6_行业位序秩相关矩阵.png`、`图5-7_肯德尔和谐系数检验.png`、`图5-8_头尾行业集合不变性.png`
    - `图5-9_多情景SRI演化轨迹.png`、`图5-10_单参数扫描SRI.png`、`图5-11_SRI时序相关性.png`
    - `图5-12_拐点匹配检验.png`、`图5-13_振幅响应面.png`
    - 汇总表：`table_52_scenarios.csv`、`table_52_kendall_W.csv`、`table_52_sri_concordance.csv`
 """
-    (out_root / "README.md").write_text(readme, encoding="utf-8")
+        (out_root / "README.md").write_text(readme, encoding="utf-8")
     print(f"\n[OK] 全部第五章标准敏感性分析产出已保存至: {out_root} (总耗时 {time.time() - t0:.1f}s)")
 
 
