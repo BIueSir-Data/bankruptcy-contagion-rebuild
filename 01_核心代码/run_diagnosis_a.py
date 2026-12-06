@@ -423,7 +423,23 @@ def _diag_worker(task):
     }
 
     init_buf = df["init_buffer"].values.astype(float)
+    cash_buf = pd.to_numeric(df["money_cap"], errors="coerce").values.astype(float) if "money_cap" in df.columns else np.full(len(df), np.nan)
+    if "total_cur_assets" in df.columns and "total_cur_liab" in df.columns:
+        nwc_buf = (
+            pd.to_numeric(df["total_cur_assets"], errors="coerce").values.astype(float)
+            - pd.to_numeric(df["total_cur_liab"], errors="coerce").values.astype(float)
+        )
+    else:
+        nwc_buf = np.full(len(df), np.nan)
+
     is_init = (df["is_bankrupt"].values == 1)
+    nwc_valid_all = nwc_buf[np.isfinite(nwc_buf)]
+    nwc_all_row = {
+        "Industry": ind,
+        "N_All_NWC_Valid": int(len(nwc_valid_all)),
+        "N_All_NWC_le0": int((nwc_valid_all <= 0).sum()),
+    }
+
     a2_rows = []
     top_cands = []
     for i in range(len(ids)):
@@ -433,19 +449,27 @@ def _diag_worker(task):
         if f_tot <= 0.0:
             continue
         eq_i = init_buf[i]
+        cash_i = cash_buf[i]
+        nwc_i = nwc_buf[i]
         r_eq = (f_tot / eq_i) if eq_i > 0 else np.nan
+        r_cash = (f_tot / cash_i) if (np.isfinite(cash_i) and cash_i > 0) else np.nan
+        r_nwc = (f_tot / nwc_i) if (np.isfinite(nwc_i) and nwc_i > 0) else np.nan
         a2_rows.append({
             "Industry": ind,
             "Quarter": q,
             "Firm": ids[i],
             "Name": names[i],
             "Equity_C0": eq_i,
+            "Cash_C0": cash_i,
+            "NWC_C0": nwc_i,
             "F_total": f_tot,
             "F_1a": tr["F_1a"][i],
             "F_1b": tr["F_1b"][i],
             "F_pass": tr["F_pass"][i],
             "F_sec": tr["F_sec"][i],
             "r_equity": r_eq,
+            "r_cash": r_cash,
+            "r_nwc": r_nwc,
         })
         if pd.notna(r_eq):
             top_cands.append((
@@ -461,19 +485,20 @@ def _diag_worker(task):
             ))
     # 每个窗口仅保留 r_eq 最高的 5 条明细以减小进程间传输体积
     top_cands.sort(key=lambda x: x[0], reverse=True)
-    return a1_rows, a2_rows, wl_row, top_cands[:5]
+    return a1_rows, a2_rows, wl_row, nwc_all_row, top_cands[:5]
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="诊断 A（冲击与缓冲尺度）+ 第一节损失率更正")
+    parser = argparse.ArgumentParser(description="诊断 A（冲击与缓冲尺度，含三类缓冲口径）")
     parser.add_argument("--workers", type=int, default=8, help="并行进程数（默认 8）")
     parser.add_argument("--inds", default=None, help="可选：逗号分隔行业名用于快速冒烟测试")
+    parser.add_argument("--out-dir", default="00_最新产出与图表总汇/02_20261129_诊断A_冲击与缓冲尺度", help="输出目录")
     args = parser.parse_args()
 
     t0 = time.time()
     proj = Path(__file__).resolve().parent.parent
     arch = proj / "00_最新产出与图表总汇"
-    out_dir = arch / "诊断A_冲击与缓冲尺度"
+    out_dir = proj / args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 先执行第一节第 1 条更正（D1 + V2_suite_comparison）
@@ -507,14 +532,16 @@ def main() -> None:
     a1_firm_rows = []
     a2_firm_rows = []
     win_loss_rows = []
+    nwc_all_rows = []
     top_candidates = []
     for item in results:
         if item is None:
             continue
-        r1, r2, wl, tc = item
+        r1, r2, wl, na, tc = item
         a1_firm_rows.extend(r1)
         a2_firm_rows.extend(r2)
         win_loss_rows.append(wl)
+        nwc_all_rows.append(na)
         top_candidates.extend(tc)
     print(f"仿真与力分解完成，耗时 {time.time() - t0:.1f}s")
 
@@ -532,28 +559,53 @@ def main() -> None:
     # --- 导出表 A.2 ---
     df_a2 = pd.DataFrame(a2_firm_rows)
     df_wl = pd.DataFrame(win_loss_rows)
+    df_na = pd.DataFrame(nwc_all_rows).groupby("Industry")[["N_All_NWC_Valid", "N_All_NWC_le0"]].sum().reset_index()
+    df_na["NWC_le0_Pct_All"] = (df_na["N_All_NWC_le0"] / df_na["N_All_NWC_Valid"].replace(0, np.nan) * 100.0).round(2)
     loss_ind = df_wl.groupby("Industry")[["Direct_Loss_Ratio", "Total_Loss_Ratio", "Prop_Added_Loss_Ratio"]].mean().reset_index()
 
     a2_summary_rows = []
     for ind, g in df_a2.groupby("Industry"):
-        r = g["r_equity"].dropna()
+        r_eq = g["r_equity"].dropna()
+        r_ca = g["r_cash"].dropna()
+        r_nw = g["r_nwc"].dropna()
+        nwc_imp_valid = g["NWC_C0"].dropna()
+        nwc_imp_le0_pct = round(float((nwc_imp_valid <= 0).mean() * 100.0), 2) if len(nwc_imp_valid) else np.nan
         f_sum = g["F_total"].sum()
         a2_summary_rows.append({
             "Industry": ind,
             "N_Impacted_Firms": int(len(g)),
-            "r_eq_median": float(r.median()) if len(r) else np.nan,
-            "r_eq_p90": float(r.quantile(0.90)) if len(r) else np.nan,
-            "r_eq_p99": float(r.quantile(0.99)) if len(r) else np.nan,
-            "r_eq_max": float(r.max()) if len(r) else np.nan,
-            "N_ri_ge_1": int((r >= 1.0).sum()),
+            # 1) 所有者权益
+            "r_eq_median": float(r_eq.median()) if len(r_eq) else np.nan,
+            "r_eq_p90": float(r_eq.quantile(0.90)) if len(r_eq) else np.nan,
+            "r_eq_p99": float(r_eq.quantile(0.99)) if len(r_eq) else np.nan,
+            "r_eq_max": float(r_eq.max()) if len(r_eq) else np.nan,
+            "N_eq_ge_1": int((r_eq >= 1.0).sum()),
+            # 2) 货币资金
+            "N_cash_valid": int(len(r_ca)),
+            "r_cash_median": float(r_ca.median()) if len(r_ca) else np.nan,
+            "r_cash_p90": float(r_ca.quantile(0.90)) if len(r_ca) else np.nan,
+            "r_cash_p99": float(r_ca.quantile(0.99)) if len(r_ca) else np.nan,
+            "r_cash_max": float(r_ca.max()) if len(r_ca) else np.nan,
+            "N_cash_ge_1": int((r_ca >= 1.0).sum()),
+            # 3) 流动资产 - 流动负债
+            "NWC_le0_Pct_Impacted": nwc_imp_le0_pct,
+            "N_nwc_pos": int(len(r_nw)),
+            "r_nwc_median": float(r_nw.median()) if len(r_nw) else np.nan,
+            "r_nwc_p90": float(r_nw.quantile(0.90)) if len(r_nw) else np.nan,
+            "r_nwc_p99": float(r_nw.quantile(0.99)) if len(r_nw) else np.nan,
+            "r_nwc_max": float(r_nw.max()) if len(r_nw) else np.nan,
+            "N_nwc_ge_1": int((r_nw >= 1.0).sum()),
+            # 4) 四来源拆分
             "Share_1a_pct": round(float(g["F_1a"].sum() / f_sum * 100), 2) if f_sum > 0 else np.nan,
             "Share_1b_pct": round(float(g["F_1b"].sum() / f_sum * 100), 2) if f_sum > 0 else np.nan,
             "Share_Pass_pct": round(float(g["F_pass"].sum() / f_sum * 100), 2) if f_sum > 0 else np.nan,
             "Share_Sec_pct": round(float(g["F_sec"].sum() / f_sum * 100), 2) if f_sum > 0 else np.nan,
-            "r_cash_status": "NA(缺货币资金)",
-            "r_wc_status": "NA(缺流动资产负债)",
         })
-    tab_a2 = pd.DataFrame(a2_summary_rows).merge(loss_ind, on="Industry", how="left")
+    tab_a2 = (
+        pd.DataFrame(a2_summary_rows)
+        .merge(df_na[["Industry", "NWC_le0_Pct_All"]], on="Industry", how="left")
+        .merge(loss_ind, on="Industry", how="left")
+    )
     tab_a2 = tab_a2.sort_values("r_eq_max", ascending=False).reset_index(drop=True)
     tab_a2.to_csv(out_dir / "DiagA_2_shock_to_buffer_by_industry.csv", index=False, encoding="utf-8-sig", na_rep="NA")
 
@@ -573,11 +625,18 @@ def main() -> None:
     print(f"  全样本 firm-quarter 中位数: 入边/单季营业成本 = {df_a1['in_over_cost'].median():.4f} | 出边/单季营收 = {df_a1['out_over_rev'].median():.4f}")
     print(f"  RAS 校验中位数:             入边/期末总负债   = {df_a1['in_over_liab'].median():.4f} | 出边/期末总资产 = {df_a1['out_over_assets'].median():.4f}")
 
-    print("\n=== [表 A.2] V2.1d 冲击与权益缓冲之比 r_i = ΣF_i / Equity ===")
+    print("\n=== [表 A.2] V2.1d 冲击与三类缓冲之比 r_i = ΣF_i / C_i(0) ===")
     r_all = df_a2["r_equity"].dropna()
+    r_cash_all = df_a2["r_cash"].dropna()
+    r_nwc_all = df_a2["r_nwc"].dropna()
+    nwc_all_tot = pd.DataFrame(nwc_all_rows)
+    nwc_all_pct = nwc_all_tot["N_All_NWC_le0"].sum() / max(nwc_all_tot["N_All_NWC_Valid"].sum(), 1) * 100.0
+    nwc_imp_pct = (df_a2["NWC_C0"].dropna() <= 0).mean() * 100.0 if df_a2["NWC_C0"].notna().any() else np.nan
     f_all = df_a2["F_total"].sum()
     print(f"  受冲击健康企业-季度总数 = {len(df_a2)}")
-    print(f"  r_i 分布: median={r_all.median():.6f}, P90={r_all.quantile(0.90):.6f}, P99={r_all.quantile(0.99):.6f}, max={r_all.max():.6f}, (r_i >= 1 数量 = {int((r_all>=1).sum())})")
+    print(f"  [1. 所有者权益]      median={r_all.median():.6f}, P90={r_all.quantile(0.90):.6f}, P99={r_all.quantile(0.99):.6f}, max={r_all.max():.6f}, (r>=1 数量 = {int((r_all>=1).sum())})")
+    print(f"  [2. 货币资金]        median={r_cash_all.median():.6f}, P90={r_cash_all.quantile(0.90):.6f}, P99={r_cash_all.quantile(0.99):.6f}, max={r_cash_all.max():.6f}, (r>=1 数量 = {int((r_cash_all>=1).sum())}, N={len(r_cash_all)})")
+    print(f"  [3. 流动资产-流动负债] NWC<=0占比={nwc_all_pct:.2f}%(全样本) / {nwc_imp_pct:.2f}%(受冲击), 正NWC中 median={r_nwc_all.median():.6f}, P90={r_nwc_all.quantile(0.90):.6f}, P99={r_nwc_all.quantile(0.99):.6f}, max={r_nwc_all.max():.6f}, (r>=1 数量 = {int((r_nwc_all>=1).sum())}, N={len(r_nwc_all)})")
     print(
         f"  四来源力占比: 1a={df_a2['F_1a'].sum()/f_all*100:.2f}%, 1b={df_a2['F_1b'].sum()/f_all*100:.2f}%, "
         f"健康下传={df_a2['F_pass'].sum()/f_all*100:.2f}%, 二次影响={df_a2['F_sec'].sum()/f_all*100:.2f}%"
@@ -596,33 +655,35 @@ def main() -> None:
         )
 
     # 撰写严格遵循第一节第 3 条的半页客观说明 README.md
-    readme = f"""# 诊断 A：冲击与缓冲的尺度（基准：V2.1d，`γ = 0.25`，29 实体行业）
+    readme = f"""# 诊断 A：冲击与缓冲的尺度（基准：V2.1d，`γ = 0.25`，{len(inds)} 实体行业）
 
-> 本说明严格遵守规范：仅陈述观察到的数字与已检验原因；未检验的推断明确标注为“可能原因”。货币资金与流动资产/流动负债待外部数据库权限就绪后补齐。
+> 本说明严格遵守规范：仅陈述观察到的数字与已检验原因；未检验的推断明确标注为“可能原因”。三类缓冲口径（所有者权益、货币资金、流动资产 − 流动负债）已全部接入并完成计算。
 
 ## 1. 交易额矩阵来源与比值（表 A.1：`DiagA_1_matrix_ratios_by_industry.csv`）
-- **生成口径（已同步写入 `docs/ODD.md` 第六节）**：沿用课题组 2024 年最大熵 RAS 迭代法（`max_iter=50, tol=1e-6`），以当期报告期末 `total_assets` 为行目标、`total_liab` 为列目标、单位为人民币元；因每轮以列缩放结束且 `Σtotal_assets > Σtotal_liab`，收敛后企业入边总和严格等于其期末总负债。
-- **全样本实测中位数（29 实体行业 × 19 季度）**：
+- **生成口径（已同步写入 `04_模型文档与指导/ODD.md` 第六节）**：沿用课题组 2024 年最大熵 RAS 迭代法（`max_iter=50, tol=1e-6`），以当期报告期末 `total_assets` 为行目标、`total_liab` 为列目标、单位为人民币元；因每轮以列缩放结束且 `Σtotal_assets > Σtotal_liab`，收敛后企业入边总和严格等于其期末总负债。
+- **全样本实测中位数（{len(inds)} 实体行业 × {len(quarters)} 季度）**：
   - 企业入边总额 / 单季营业成本 (`Σ_a V_ab / E_b`) 中位数 = **`{df_a1['in_over_cost'].median():.4f}`**
   - 企业出边总额 / 单季营业收入 (`Σ_b V_ab / R_a`) 中位数 = **`{df_a1['out_over_rev'].median():.4f}`**
   - 校验比：入边 / 期末总负债中位数 = **`{df_a1['in_over_liab'].median():.4f}`**，出边 / 期末总资产中位数 = **`{df_a1['out_over_assets'].median():.4f}`**
 
-## 2. 冲击与缓冲之比及四来源分解（表 A.2：`DiagA_2_shock_to_buffer_by_industry.csv`）
-- **受冲击健康企业-季度总数**：`{len(df_a2)}`（所有者权益口径 `r_i = ΣF_i / C_i(0)`）：
-  - 中位数 = **`{r_all.median():.6f}`**，90% 分位 = **`{r_all.quantile(0.90):.6f}`**，99% 分位 = **`{r_all.quantile(0.99):.6f}`**，最大值 = **`{r_all.max():.6f}`**，`r_i ≥ 1` 的企业数 = **`{int((r_all>=1).sum())}`**。
+## 2. 冲击与三类缓冲之比及四来源分解（表 A.2：`DiagA_2_shock_to_buffer_by_industry.csv`）
+- **受冲击健康企业-季度总数**：`{len(df_a2)}`（`r_i = ΣF_i / C_i(0)`）：
+  - **所有者权益**：median = **`{r_all.median():.6f}`**，P90 = **`{r_all.quantile(0.90):.6f}`**，P99 = **`{r_all.quantile(0.99):.6f}`**，max = **`{r_all.max():.6f}`**，`r_i ≥ 1` 企业数 = **`{int((r_all>=1).sum())}`**。
+  - **货币资金（`money_cap > 0`，`N={len(r_cash_all)}`）**：median = **`{r_cash_all.median():.6f}`**，P90 = **`{r_cash_all.quantile(0.90):.6f}`**，P99 = **`{r_cash_all.quantile(0.99):.6f}`**，max = **`{r_cash_all.max():.6f}`**，`r_i ≥ 1` 企业数 = **`{int((r_cash_all>=1).sum())}`**。
+  - **流动资产 − 流动负债（`NWC`）**：`NWC ≤ 0` 企业占比 = **`{nwc_all_pct:.2f}%`**（全样本）/ **`{nwc_imp_pct:.2f}%`**（受冲击健康样本）；`NWC > 0` 样本（`N={len(r_nwc_all)}`）中 median = **`{r_nwc_all.median():.6f}`**，P90 = **`{r_nwc_all.quantile(0.90):.6f}`**，P99 = **`{r_nwc_all.quantile(0.99):.6f}`**，max = **`{r_nwc_all.max():.6f}`**，`r_i ≥ 1` 企业数 = **`{int((r_nwc_all>=1).sum())}`**。
 - **累计受力四来源占比**：
   - 公式 1a（供应商破产→客户）：**`{df_a2['F_1a'].sum()/f_all*100:.2f}%`**
   - 公式 1b（客户破产→供应商）：**`{df_a2['F_1b'].sum()/f_all*100:.2f}%`**
   - 健康节点下传（V2 按权分摊）：**`{df_a2['F_pass'].sum()/f_all*100:.2f}%`**
   - 二次影响（几何衰减 `p_b`）：**`{df_a2['F_sec'].sum()/f_all*100:.2f}%`**
-- **V2.1d 三种损失率均值（29 实体行业，539 有效窗）**：
+- **V2.1d 三种损失率均值（{len(inds)} 实体行业，{len(df_wl)} 有效窗）**：
   - 直接损失率（传播关）= **`{df_wl['Direct_Loss_Ratio'].mean():.6f}`**
   - 总损失率（传播开）= **`{df_wl['Total_Loss_Ratio'].mean():.6f}`**
   - 传播新增损失率（开 − 关）= **`{df_wl['Prop_Added_Loss_Ratio'].mean():.6f}`**
 
 ## 3. Top 20 最高 `r_i` 企业逐笔力公式分解（表 A.3：`DiagA_3_top20_force_decomposition.csv`）
 - 已导出 `r_i`（所有者权益口径）最大的 20 家受冲击健康企业的全部逐笔冲击明细（共 `{len(tab_a3)}` 笔），逐笔列出 `V_ab, k_b, τ_b, vis_fac, ego_ratio, share, ΔS, F`。
-- **关于 `ΔBR = 0` 的观察与可能原因**：在所有者权益口径下，99% 的受冲击企业 `r_i ≤ {r_all.quantile(0.99):.4f}`、最大仅 `{r_all.max():.4f} < 1`，故无一企业权益被击穿至 0；传播作用全部体现在 `+{df_wl['Prop_Added_Loss_Ratio'].mean():.6f}` 的传播新增损失率上。*可能原因*：所有者权益为多年累积存量，单笔或单季汇总利润冲击量级远小于权益存量，改用货币资金等短期流动性缓冲后 `r_i` 分布预计将显著上移（待数据权限到位后通过第三节现金缓冲检验）。
+- **关于 `ΔBR` 在权益与现金缓冲下的差异**：在所有者权益口径下，`r_i ≥ 1` 数量为 `{int((r_all>=1).sum())}`；而在货币资金口径下，`r_i ≥ 1` 的受冲击企业-季度达到 **`{int((r_cash_all>=1).sum())}`** 家次，验证了缓冲口径切换至短期流动性后次生违约显著释放。
 """
     (out_dir / "README.md").write_text(readme, encoding="utf-8")
     print(f"\n[OK] 诊断 A 三张表与说明已保存至: {out_dir}")

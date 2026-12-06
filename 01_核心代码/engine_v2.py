@@ -183,7 +183,8 @@ def prepare_quarter_v2(
         return None, "empty_financial_csv"
 
     for c in ["n_income", "total_assets", "total_liab", "revenue",
-              "operating_revenue", "operating_costs", "operating_expense"]:
+              "operating_revenue", "operating_costs", "operating_expense",
+              "money_cap", "total_cur_assets", "total_cur_liab"]:
         if c in df.columns:
             df[c] = df[c].apply(_to_num)
 
@@ -262,10 +263,18 @@ def prepare_quarter_v2(
     # 第 1 条：缓冲与阈值设定 + 第 11 条外生缓冲冲击 δ
     buffer_mode = params.get("buffer_mode", "equity")
     delta_shock = float(params.get("delta_shock", 0.0))
+    n_missing_cash = int(df["money_cap"].isna().sum()) if "money_cap" in df.columns else int(len(df))
     if buffer_mode == "equity":
         # 主设定：C_i(0) = 所有者权益 = total_assets - total_liab，U_i = 0
         raw_buf = assets - liab
         init_buf = np.where(raw_buf > 0, raw_buf * (1.0 - delta_shock), raw_buf)
+        threshold = np.zeros(len(df), dtype=float)
+    elif buffer_mode == "cash":
+        # 补充指导第三节稳健性①：C_i(0) = 货币资金, U_i = 0
+        if "money_cap" not in df.columns:
+            return None, "missing_money_cap_col"
+        raw_cash = _to_num(df["money_cap"]).fillna(0.0)
+        init_buf = np.where(raw_cash > 0, raw_cash * (1.0 - delta_shock), raw_cash)
         threshold = np.zeros(len(df), dtype=float)
     elif buffer_mode == "total_assets":
         # 稳健性设定②：C_i(0) = total_assets, U_i = asset_threshold_ratio * total_assets
@@ -279,7 +288,11 @@ def prepare_quarter_v2(
 
     df["init_buffer"] = init_buf
     df["threshold_buf"] = threshold
-    is_insolvent = (df["init_buffer"] <= df["threshold_buf"])
+    if buffer_mode == "cash":
+        # 明确要求：B(0) 仍按 γ 规则和所有者权益 <= 0 确定，不随缓冲口径改变
+        is_insolvent = ((assets - liab) <= 0.0)
+    else:
+        is_insolvent = (df["init_buffer"] <= df["threshold_buf"])
     df["is_bankrupt"] = (is_initial_gamma | is_insolvent).astype(int)
 
     n_init_gamma = int(is_initial_gamma.sum())
@@ -328,6 +341,7 @@ def prepare_quarter_v2(
         "n_init_insolvent": n_init_insolvent,
         "n_tau_clipped": n_tau_clipped,
         "n_dropped_rev_cost": n_dropped_rev_cost,
+        "n_missing_cash": n_missing_cash,
         "theta": theta,
         "lev": lev,
         "n_raw": n_raw,
@@ -555,7 +569,7 @@ def simulate_network_v2(
             t_loss_stop = step
 
         buf[~broken_prev] -= step_force[~broken_prev]
-        newly_activated = (~broken_prev) & (buf <= threshold)
+        newly_activated = (~broken_prev) & (step_force > 0.0) & (buf <= threshold)
 
         new_broken = newly_activated.copy()
         broken = broken_prev | newly_activated

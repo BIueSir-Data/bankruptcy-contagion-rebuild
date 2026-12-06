@@ -171,6 +171,37 @@ def test_secondary_impact_100k_mc():
     assert rel_err_eng < 0.05, f"Engine secondary impact mismatch: emp={emp_eng:.4f}, theory={theory:.4f}"
 
 
+def test_cash_buffer_preserves_b0_and_zero_force_safe():
+    # 验证补充指导第三节：C_i(0)=货币资金 时，若现金缓冲小于权益缓冲可触发传染；
+    # 同时验证 step_force==0 时即使某缺值企业 init_buf=0 也不会在无冲击下误破产。
+    A = np.array([
+        [0.0, 100.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+    ])
+    params = {
+        "p0": 0.0, "phi": 0.0, "tmax": 50, "vis_formula": "paper",
+        "alpha_p": 0.5, "gamma_v": 1.0, "direct_delta_s": True,
+        "ego_mode": "all_neighbors", "secondary_impact_mode": "geometric_pb",
+        "healthy_pass_mode": "v2_weighted_all", "update_mode": "synchronous",
+        "stop_mode": "dual_criterion", "stop_tol": 1e-6,
+    }
+    # 节点0初始破产; 节点1受F=50(现金缓冲40<50故次生破产); 节点2无任何边(buf=0, step_force=0)不应误破产
+    res = simulate_network_v2(
+        A=A,
+        k_arr=np.array([1.0, 2.0, 1.0]),
+        tau_arr=np.array([0.1, 0.25, 0.1]),
+        vis_arr=np.array([0.0, 0.0, 0.0]),
+        init_buf=np.array([50.0, 40.0, 0.0]),
+        threshold=np.array([0.0, 0.0, 0.0]),
+        is_initial=np.array([True, False, False]),
+        params=params,
+        seed=42,
+    )
+    assert res["N_initial"] == 1 and res["N_final"] == 2 and res["N_secondary"] == 1
+    assert bool(res["final_broken"][1]) and (not bool(res["final_broken"][2]))
+
+
 if __name__ == "__main__":
     tests = [
         test_vis_factor,
@@ -179,6 +210,7 @@ if __name__ == "__main__":
         test_2node_synchronous_contagion,
         test_3node_healthy_pass_bound,
         test_secondary_impact_100k_mc,
+        test_cash_buffer_preserves_b0_and_zero_force_safe,
     ]
     for fn in tests:
         fn()
