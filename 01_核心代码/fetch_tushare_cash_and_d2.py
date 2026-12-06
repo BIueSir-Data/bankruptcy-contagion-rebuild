@@ -382,6 +382,7 @@ def fetch_d2_extras(pro, ts_codes: List[str], out_dir: Path, sleep_sec: float) -
 def main() -> None:
     parser = argparse.ArgumentParser(description="从 Tushare 拉取现金缓冲（货币资金/流动资产/流动负债）与 D2 验证数据")
     parser.add_argument("--token", default=None, help="Tushare token（不传则自动读取环境变量 TUSHARE_TOKEN）")
+    parser.add_argument("--http-url", default=None, help="可选中转接口地址（不传则读取环境变量 TUSHARE_HTTP_URL）")
     parser.add_argument("--mode", default="vip", choices=["vip", "basic"],
                         help="vip=balancesheet_vip 按季度全市场拉取(19次, 需5000+积分); basic=按股票逐只限速拉取(120积分可用)")
     parser.add_argument("--sleep", type=float, default=None,
@@ -414,6 +415,10 @@ def main() -> None:
     print(f"[INIT] 共 {len(ts_codes)} 只唯一 A 股标的，{len(panel_idx)} 条行业-季度观测")
 
     pro = ts.pro_api(token)
+    http_url = args.http_url or os.environ.get("TUSHARE_HTTP_URL", "").strip()
+    if http_url:
+        pro._DataApi__http_url = http_url
+        print(f"[INIT] 已配置中转地址: {http_url}")
 
     t0 = time.time()
     if args.mode == "vip":
