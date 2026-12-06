@@ -342,12 +342,12 @@ def fetch_vip_statement_module(
                 p_cache,
                 dtype={"end_date": str, "ann_date": str, "f_ann_date": str, "report_type": str, "update_flag": str},
             )
-            if 0 < len(df_c) < 8900:
+            if len(df_c) > 0 and not (8900 <= len(df_c) <= 9050):
                 df = df_c
                 use_cache = True
                 print(f"[{api_name}] period={p} (复用缓存) -> {len(df)} 行")
             else:
-                print(f"[{api_name}] period={p} 旧缓存行数为 {len(df_c)}（疑截断或空），分页重拉...")
+                print(f"[{api_name}] period={p} 旧缓存行数为 {len(df_c)}（疑9000行截断或空），分页重拉...")
 
         if not use_cache:
             kw: Dict[str, Any] = {"period": p}
