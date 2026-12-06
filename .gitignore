@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 06_原始运行日志_runs/
 03_干净数据/clean/
+03_干净数据/tushare_supplement/
 .DS_Store
 Thumbs.db
 
@@ -13,6 +14,10 @@ Thumbs.db
 !00_最新产出与图表总汇/V1_V2_all31_vs_main29_comparison.csv
 !00_最新产出与图表总汇/V1_V2_SRI_all31_by_quarter.csv
 !00_最新产出与图表总汇/V2_suite_comparison.csv
+!00_最新产出与图表总汇/00_最新_V2.1d_现金缓冲稳健性对照/README.md
+!00_最新产出与图表总汇/00_最新_V2.1d_现金缓冲稳健性对照/overall_summary.csv
+!00_最新产出与图表总汇/00_最新_V2.1d_现金缓冲稳健性对照/industry_summary.csv
+!00_最新产出与图表总汇/00_最新_V2.1d_现金缓冲稳健性对照/sri_index.csv
 !00_最新产出与图表总汇/00_最新_V2.1d_第五章标准敏感性分析/README.md
 !00_最新产出与图表总汇/00_最新_V2.1d_第五章标准敏感性分析/**/表格/*.csv
 !00_最新产出与图表总汇/00_最新_V2.1d_第五章标准敏感性分析/**/中文版/*.png
